@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Remote Control</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #020617;
+      color: white;
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #loginBox {
+      position: fixed;
+      inset: 0;
+      background: #020617;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    #pinDisplay {
+      width: 250px;
+      background: #0f172a;
+      border-radius: 14px;
+      padding: 16px;
+      font-size: 30px;
+      letter-spacing: 8px;
+      text-align: center;
+      min-height: 38px;
+    }
+
+    #keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 72px);
+      gap: 10px;
+    }
+
+    #keypad button {
+      height: 64px;
+      font-size: 24px;
+      border-radius: 16px;
+      background: #1e293b;
+      color: white;
+      border: 1px solid #334155;
+    }
+
+    #unlockBtn, #clearPinBtn {
+      width: 250px;
+      padding: 14px;
+      border-radius: 16px;
+      border: none;
+      font-weight: bold;
+    }
+
+    #unlockBtn {
+      background: #38bdf8;
+      color: #082f49;
+      font-size: 20px;
+    }
+
+    #clearPinBtn {
+      background: #475569;
+      color: white;
+      font-size: 16px;
+    }
+
+    #loginStatus {
+      color: #fca5a5;
+      min-height: 22px;
+    }
+
+    #topbar {
+      height: 72px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 8px;
+      background: #0f172a;
+      box-sizing: border-box;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+    }
+
+    #status {
+      font-size: 13px;
+      color: #cbd5e1;
+      min-width: 80px;
+    }
+
+    button, input, select {
+      border: none;
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 14px;
+    }
+
+    button {
+      background: #38bdf8;
+      color: #082f49;
+      font-weight: bold;
+    }
+
+    input {
+      flex: 1;
+      min-width: 70px;
+    }
+
+    #viewer {
+      position: fixed;
+      left: 0;
+      top: 72px;
+      width: 100vw;
+      height: calc(100vh - 72px);
+      background: black;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #screen {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      transform-origin: center center;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-drag: none;
+      display: block;
+      background: black;
+    }
+
+    .hidden #topbar {
+      display: none;
+    }
+
+    .hidden #viewer {
+      top: 0;
+      height: 100vh;
+    }
+
+    #floatingBar {
+      position: fixed;
+      right: 12px;
+      bottom: 12px;
+      z-index: 30;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      max-width: 320px;
+      justify-content: flex-end;
+    }
+
+    #floatingBar button {
+      width: 54px;
+      height: 54px;
+      border-radius: 999px;
+      font-size: 18px;
+      background: #22c55e;
+      color: #052e16;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+    }
+
+    #floatingBar button.active {
+      background: #ef4444;
+      color: white;
+    }
+
+    #arrows {
+      position: fixed;
+      left: 12px;
+      bottom: 64px;
+      z-index: 31;
+      display: grid;
+      grid-template-columns: 54px 54px 54px;
+      grid-template-rows: 54px 54px 54px;
+      gap: 6px;
+    }
+
+    #arrows button {
+      border-radius: 16px;
+      background: #334155;
+      color: white;
+      font-size: 22px;
+      font-weight: bold;
+    }
+
+    #arrows .empty {
+      visibility: hidden;
+    }
+
+    #zoomBadge {
+      position: fixed;
+      left: 12px;
+      bottom: 12px;
+      z-index: 30;
+      background: rgba(15, 23, 42, 0.9);
+      color: #e2e8f0;
+      padding: 10px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="loginBox">
+    <h2>Remote Control</h2>
+    <div id="pinDisplay"></div>
+
+    <div id="keypad">
+      <button data-num="1">1</button>
+      <button data-num="2">2</button>
+      <button data-num="3">3</button>
+      <button data-num="4">4</button>
+      <button data-num="5">5</button>
+      <button data-num="6">6</button>
+      <button data-num="7">7</button>
+      <button data-num="8">8</button>
+      <button data-num="9">9</button>
+      <button id="backspaceBtn">⌫</button>
+      <button data-num="0">0</button>
+      <button id="clearSmallBtn">C</button>
+    </div>
+
+    <button id="unlockBtn">Unlock</button>
+    <button id="clearPinBtn">Clear PIN</button>
+    <div id="loginStatus"></div>
+  </div>
+
+  <div id="topbar">
+    <span id="status">Connecting...</span>
+
+    <select id="qualitySelect">
+      <option value="smooth">Smooth</option>
+      <option value="balanced">Balanced</option>
+      <option value="sharp" selected>Sharp</option>
+      <option value="ultra">Ultra</option>
+    </select>
+    <button id="applyQualityBtn">Apply</button>
+
+    <input id="textInput" placeholder="Type text">
+    <button id="sendBtn">Send</button>
+    <button id="hideBtn">Hide</button>
+  </div>
+
+  <div id="viewer">
+    <img id="screen" alt="Remote screen">
+  </div>
+
+  <div id="arrows">
+    <button class="empty"></button>
+    <button id="upBtn">↑</button>
+    <button class="empty"></button>
+    <button id="leftBtn">←</button>
+    <button id="downBtn">↓</button>
+    <button id="rightBtn">→</button>
+    <button class="empty"></button>
+    <button id="escBtn">Esc</button>
+    <button class="empty"></button>
+  </div>
+
+  <div id="floatingBar">
+    <button id="menuBtn">☰</button>
+    <button id="zoomOutBtn">−</button>
+    <button id="zoomInBtn">+</button>
+    <button id="resetZoomBtn">⟳</button>
+    <button id="holdClickBtn">Hold</button>
+  </div>
+
+  <div id="zoomBadge">Zoom 100%</div>
+
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+
+  <script>
+    const socket = io({
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 20000
+    });
+
+    let authenticated = false;
+    let currentPin = "";
+    let holdClickOn = false;
+
+    const viewer = document.getElementById("viewer");
+    const screenImg = document.getElementById("screen");
+    const statusEl = document.getElementById("status");
+    const zoomBadge = document.getElementById("zoomBadge");
+    const pinDisplay = document.getElementById("pinDisplay");
+    const loginStatus = document.getElementById("loginStatus");
+
+    let zoom = 1;
+    let panX = 0;
+    let panY = 0;
+
+    socket.on("connect", () => statusEl.textContent = "Connected");
+    socket.on("disconnect", () => statusEl.textContent = "Disconnected");
+    socket.io.on("reconnect_attempt", () => statusEl.textContent = "Reconnecting...");
+    socket.io.on("reconnect", () => statusEl.textContent = "Connected");
+
+    socket.on("screen", data => {
+      screenImg.src = "data:image/jpeg;base64," + data;
+    });
+
+    function updatePinDisplay() {
+      pinDisplay.textContent = "•".repeat(currentPin.length);
+    }
+
+    function addDigit(num) {
+      if (currentPin.length >= 6) return;
+      currentPin += String(num);
+      updatePinDisplay();
+
+      if (currentPin.length === 6) login();
+    }
+
+    function backspacePin() {
+      currentPin = currentPin.slice(0, -1);
+      updatePinDisplay();
+    }
+
+    function clearPin() {
+      currentPin = "";
+      updatePinDisplay();
+      loginStatus.textContent = "";
+    }
+
+    async function login() {
+      loginStatus.textContent = "Checking...";
+
+      try {
+        const res = await fetch("/check-pin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin: currentPin })
+        });
+
+        const data = await res.json();
+
+        if (!data.success) {
+          loginStatus.textContent = "Wrong PIN";
+          clearPin();
+          return;
+        }
+
+        authenticated = true;
+        document.getElementById("loginBox").style.display = "none";
+        socket.emit("auth", { pin: currentPin });
+      } catch (err) {
+        loginStatus.textContent = "Unlock error";
+        console.log(err);
+      }
+    }
+
+    document.querySelectorAll("[data-num]").forEach(btn => {
+      btn.addEventListener("click", () => addDigit(btn.getAttribute("data-num")));
+    });
+
+    document.getElementById("backspaceBtn").addEventListener("click", backspacePin);
+    document.getElementById("clearSmallBtn").addEventListener("click", clearPin);
+    document.getElementById("clearPinBtn").addEventListener("click", clearPin);
+    document.getElementById("unlockBtn").addEventListener("click", login);
+
+    document.getElementById("sendBtn").addEventListener("click", sendText);
+    document.getElementById("hideBtn").addEventListener("click", toggleToolbar);
+    document.getElementById("menuBtn").addEventListener("click", toggleToolbar);
+    document.getElementById("zoomOutBtn").addEventListener("click", zoomOut);
+    document.getElementById("zoomInBtn").addEventListener("click", zoomIn);
+    document.getElementById("resetZoomBtn").addEventListener("click", resetZoom);
+    document.getElementById("holdClickBtn").addEventListener("click", toggleHoldClick);
+
+    document.getElementById("upBtn").addEventListener("click", () => sendArrow("up"));
+    document.getElementById("downBtn").addEventListener("click", () => sendArrow("down"));
+    document.getElementById("leftBtn").addEventListener("click", () => sendArrow("left"));
+    document.getElementById("rightBtn").addEventListener("click", () => sendArrow("right"));
+    document.getElementById("escBtn").addEventListener("click", () => sendKey("esc"));
+
+    document.getElementById("applyQualityBtn").addEventListener("click", () => {
+      if (!authenticated || !socket.connected) return;
+      const preset = document.getElementById("qualitySelect").value;
+      socket.emit("quality", { preset });
+    });
+
+    function toggleHoldClick() {
+      if (!authenticated || !socket.connected) return;
+
+      holdClickOn = !holdClickOn;
+      const btn = document.getElementById("holdClickBtn");
+
+      if (holdClickOn) {
+        socket.emit("mouse_down", {});
+        btn.textContent = "Held";
+        btn.classList.add("active");
+      } else {
+        socket.emit("mouse_up", {});
+        btn.textContent = "Hold";
+        btn.classList.remove("active");
+      }
+    }
+
+    function sendArrow(direction) {
+      if (authenticated && socket.connected) {
+        socket.emit("arrow", { direction });
+      }
+    }
+
+    function sendKey(key) {
+      if (authenticated && socket.connected) {
+        socket.emit("key", { key });
+      }
+    }
+
+    function sendText() {
+      const input = document.getElementById("textInput");
+      if (authenticated && socket.connected && input.value.trim()) {
+        socket.emit("type_text", { text: input.value });
+        input.value = "";
+      }
+    }
+
+    function applyTransform() {
+      screenImg.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+      zoomBadge.textContent = "Zoom " + Math.round(zoom * 100) + "%";
+    }
+
+    function zoomIn() {
+      zoom = Math.min(5, zoom + 0.25);
+      applyTransform();
+    }
+
+    function zoomOut() {
+      zoom = Math.max(1, zoom - 0.25);
+      if (zoom === 1) {
+        panX = 0;
+        panY = 0;
+      }
+      applyTransform();
+    }
+
+    function resetZoom() {
+      zoom = 1;
+      panX = 0;
+      panY = 0;
+      applyTransform();
+    }
+
+    function toggleToolbar() {
+      document.body.classList.toggle("hidden");
+    }
+
+    function getScreenPosFromPoint(clientX, clientY) {
+      const rect = screenImg.getBoundingClientRect();
+
+      const imgW = screenImg.naturalWidth || 1600;
+      const imgH = screenImg.naturalHeight || 900;
+      const boxW = rect.width;
+      const boxH = rect.height;
+
+      const imgRatio = imgW / imgH;
+      const boxRatio = boxW / boxH;
+
+      let renderW, renderH, offsetX, offsetY;
+
+      if (boxRatio > imgRatio) {
+        renderH = boxH;
+        renderW = renderH * imgRatio;
+        offsetX = (boxW - renderW) / 2;
+        offsetY = 0;
+      } else {
+        renderW = boxW;
+        renderH = renderW / imgRatio;
+        offsetX = 0;
+        offsetY = (boxH - renderH) / 2;
+      }
+
+      const x = (clientX - rect.left - offsetX) / renderW;
+      const y = (clientY - rect.top - offsetY) / renderH;
+
+      return {
+        x: Math.max(0, Math.min(1, x)),
+        y: Math.max(0, Math.min(1, y))
+      };
+    }
+
+    function distance(t1, t2) {
+      const dx = t1.clientX - t2.clientX;
+      const dy = t1.clientY - t2.clientY;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    let lastTap = 0;
+    let longPressTimer = null;
+    let dragging = false;
+    let longPressTriggered = false;
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastY = 0;
+
+    let pinchStartDistance = null;
+    let pinchStartZoom = 1;
+    let twoFingerLastY = null;
+    let twoFingerMode = null;
+
+    viewer.addEventListener("touchstart", e => {
+      e.preventDefault();
+      if (!authenticated || !socket.connected) return;
+
+      longPressTriggered = false;
+      dragging = false;
+
+      if (e.touches.length === 2) {
+        clearTimeout(longPressTimer);
+        pinchStartDistance = distance(e.touches[0], e.touches[1]);
+        pinchStartZoom = zoom;
+        twoFingerLastY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        twoFingerMode = null;
+        return;
+      }
+
+      const t = e.touches[0];
+      startX = lastX = t.clientX;
+      startY = lastY = t.clientY;
+
+      const pos = getScreenPosFromPoint(t.clientX, t.clientY);
+
+      longPressTimer = setTimeout(() => {
+        longPressTriggered = true;
+        socket.emit("right_click", pos);
+      }, 500);
+    }, { passive: false });
+
+    viewer.addEventListener("touchmove", e => {
+      e.preventDefault();
+      if (!authenticated || !socket.connected) return;
+
+      if (e.touches.length === 2) {
+        clearTimeout(longPressTimer);
+
+        const currentDistance = distance(e.touches[0], e.touches[1]);
+        const currentY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const distanceChange = Math.abs(currentDistance - pinchStartDistance);
+
+        if (!twoFingerMode) {
+          twoFingerMode = distanceChange > 12 ? "pinch" : "scroll";
+        }
+
+        if (twoFingerMode === "pinch") {
+          zoom = Math.max(1, Math.min(5, pinchStartZoom * (currentDistance / pinchStartDistance)));
+          if (zoom === 1) {
+            panX = 0;
+            panY = 0;
+          }
+          applyTransform();
+        } else {
+          const diff = twoFingerLastY - currentY;
+          socket.emit("scroll", { amount: diff > 0 ? -5 : 5 });
+          twoFingerLastY = currentY;
+        }
+
+        return;
+      }
+
+      const t = e.touches[0];
+      const dx = t.clientX - lastX;
+      const dy = t.clientY - lastY;
+      const totalMove = Math.abs(t.clientX - startX) + Math.abs(t.clientY - startY);
+
+      if (totalMove > 8) {
+        clearTimeout(longPressTimer);
+        dragging = true;
+      }
+
+      if (zoom > 1 && dragging) {
+        panX += dx;
+        panY += dy;
+        applyTransform();
+      } else if (dragging) {
+        const pos = getScreenPosFromPoint(t.clientX, t.clientY);
+        socket.emit("drag", pos);
+      }
+
+      lastX = t.clientX;
+      lastY = t.clientY;
+    }, { passive: false });
+
+    viewer.addEventListener("touchend", e => {
+      e.preventDefault();
+      clearTimeout(longPressTimer);
+
+      if (!authenticated || !socket.connected) return;
+
+      if (e.touches.length === 0) {
+        pinchStartDistance = null;
+        twoFingerLastY = null;
+        twoFingerMode = null;
+      }
+
+      if (longPressTriggered) return;
+      if (dragging) return;
+
+      const now = Date.now();
+      const touch = e.changedTouches[0];
+      const pos = getScreenPosFromPoint(touch.clientX, touch.clientY);
+
+      if (now - lastTap < 300) {
+        socket.emit("double_tap", pos);
+      } else {
+        socket.emit("tap", pos);
+      }
+
+      lastTap = now;
+    }, { passive: false });
+
+    window.addEventListener("beforeunload", () => {
+      if (holdClickOn) socket.emit("mouse_up", {});
+    });
+
+    applyTransform();
+    updatePinDisplay();
+  </script>
+</body>
+</html>
